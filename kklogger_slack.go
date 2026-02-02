@@ -1,9 +1,12 @@
 package kklogger_slack
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 
 	kklogger "github.com/yetiz-org/goth-kklogger"
 	"github.com/yetiz-org/goth-util/value"
@@ -127,7 +130,8 @@ func (h *KKLoggerSlackHook) ErrorWithCaller(funcName, file string, line int, arg
 }
 
 func (h *KKLoggerSlackHook) Send(level kklogger.Level, funcName, file string, line int, msg string) {
-	fields := []KKLoggerSlackBlockField{
+	formattedMsg := formatSlackMessage(msg)
+	baseFields := []KKLoggerSlackBlockField{
 		{
 			Type: "mrkdwn",
 			Text: "*Level*",
@@ -162,8 +166,19 @@ func (h *KKLoggerSlackHook) Send(level kklogger.Level, funcName, file string, li
 		},
 	}
 
+	metaFields := []KKLoggerSlackBlockField{}
+
 	if funcName != "" {
-		msg = fmt.Sprintf("%s\nFunction: %s", msg, funcName)
+		metaFields = append(metaFields,
+			KKLoggerSlackBlockField{
+				Type: "mrkdwn",
+				Text: "*Function*",
+			},
+			KKLoggerSlackBlockField{
+				Type: "mrkdwn",
+				Text: funcName,
+			},
+		)
 	}
 
 	if file != "" {
@@ -171,22 +186,44 @@ func (h *KKLoggerSlackHook) Send(level kklogger.Level, funcName, file string, li
 		if line > 0 {
 			fileInfo = fmt.Sprintf("%s:%d", file, line)
 		}
-		
-		msg = fmt.Sprintf("%s\nFile: %s", msg, fileInfo)
+
+		metaFields = append(metaFields,
+			KKLoggerSlackBlockField{
+				Type: "mrkdwn",
+				Text: "*File*",
+			},
+			KKLoggerSlackBlockField{
+				Type: "mrkdwn",
+				Text: fileInfo,
+			},
+		)
+	}
+
+	blocks := []KKLoggerSlackBlock{
+		{
+			Type: "section",
+			Text: KKLoggerSlackBlockField{
+				Type: "mrkdwn",
+				Text: formattedMsg,
+			},
+			Fields: baseFields,
+		},
+	}
+
+	if len(metaFields) > 0 {
+		blocks = append(blocks, KKLoggerSlackBlock{
+			Type: "section",
+			Text: KKLoggerSlackBlockField{
+				Type: "mrkdwn",
+				Text: "*Caller*",
+			},
+			Fields: metaFields,
+		})
 	}
 
 	d := url.Values{}
 	d.Set("payload", fmt.Sprintf(value.JsonMarshal(map[string]interface{}{
-		"blocks": []KKLoggerSlackBlock{
-			{
-				Type: "section",
-				Text: KKLoggerSlackBlockField{
-					Type: "plain_text",
-					Text: msg,
-				},
-				Fields: fields,
-			},
-		},
+		"blocks": blocks,
 	})))
 
 	http.DefaultClient.PostForm(h.ServiceHookUrl, d)
@@ -201,4 +238,33 @@ type KKLoggerSlackBlock struct {
 type KKLoggerSlackBlockField struct {
 	Type string `json:"type"`
 	Text string `json:"text"`
+}
+
+func formatSlackMessage(msg string) string {
+	trimmed := strings.TrimSpace(msg)
+	if trimmed == "" {
+		return msg
+	}
+
+	var raw interface{}
+	if !json.Valid([]byte(trimmed)) || json.Unmarshal([]byte(trimmed), &raw) != nil {
+		return msg
+	}
+
+	if obj, ok := raw.(map[string]interface{}); ok {
+		if dataStr, ok := obj["data"].(string); ok && json.Valid([]byte(dataStr)) {
+			var data interface{}
+			if json.Unmarshal([]byte(dataStr), &data) == nil {
+				obj["data"] = data
+				raw = obj
+			}
+		}
+	}
+
+	buf := &bytes.Buffer{}
+	if err := json.Indent(buf, []byte(value.JsonMarshal(raw)), "", "  "); err != nil {
+		return msg
+	}
+
+	return fmt.Sprintf("```json\n%s\n```", buf.String())
 }
