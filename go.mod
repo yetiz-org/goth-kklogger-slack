@@ -6,7 +6,7 @@ toolchain go1.24.0
 
 require (
 	github.com/yetiz-org/goth-kklogger v1.2.8
-	github.com/yetiz-org/goth-util v1.4.0
+	github.com/yetiz-org/goth-util v1.5.0
 )
 
 require gopkg.in/yaml.v3 v3.0.1 // indirect
