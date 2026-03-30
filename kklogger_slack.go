@@ -166,15 +166,15 @@ func (h *KKLoggerSlackHook) Send(level kklogger.Level, funcName, file string, li
 			},
 			KKLoggerSlackBlockField{
 				Type: "plain_text",
-				Text: funcName,
+				Text: shortenFuncName(funcName),
 			},
 		)
 	}
 
 	if file != "" {
-		fileInfo := file
+		fileInfo := shortenFilePath(file)
 		if line > 0 {
-			fileInfo = fmt.Sprintf("%s:%d", file, line)
+			fileInfo = fmt.Sprintf("%s:%d", fileInfo, line)
 		}
 
 		baseFields = append(baseFields,
@@ -217,6 +217,22 @@ type KKLoggerSlackBlock struct {
 type KKLoggerSlackBlockField struct {
 	Type string `json:"type"`
 	Text string `json:"text"`
+}
+
+func shortenFuncName(name string) string {
+	parts := strings.Split(name, "/")
+	if len(parts) <= 1 {
+		return name
+	}
+	return ".../" + parts[len(parts)-1]
+}
+
+func shortenFilePath(path string) string {
+	parts := strings.Split(path, "/")
+	if len(parts) <= 3 {
+		return path
+	}
+	return ".../" + strings.Join(parts[len(parts)-3:], "/")
 }
 
 func formatSlackMessage(msg string) string {
