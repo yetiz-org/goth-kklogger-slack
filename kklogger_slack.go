@@ -134,19 +134,11 @@ func (h *KKLoggerSlackHook) Send(level kklogger.Level, funcName, file string, li
 	baseFields := []KKLoggerSlackBlockField{
 		{
 			Type: "mrkdwn",
-			Text: "*Level*",
+			Text: "*Level / Env*",
 		},
 		{
 			Type: "plain_text",
-			Text: h.Level.String(),
-		},
-		{
-			Type: "mrkdwn",
-			Text: "*Environment*",
-		},
-		{
-			Type: "plain_text",
-			Text: h.Environment,
+			Text: fmt.Sprintf("%s / %s", level.String(), h.Environment),
 		},
 		{
 			Type: "mrkdwn",
@@ -166,16 +158,14 @@ func (h *KKLoggerSlackHook) Send(level kklogger.Level, funcName, file string, li
 		},
 	}
 
-	metaFields := []KKLoggerSlackBlockField{}
-
 	if funcName != "" {
-		metaFields = append(metaFields,
+		baseFields = append(baseFields,
 			KKLoggerSlackBlockField{
 				Type: "mrkdwn",
 				Text: "*Function*",
 			},
 			KKLoggerSlackBlockField{
-				Type: "mrkdwn",
+				Type: "plain_text",
 				Text: funcName,
 			},
 		)
@@ -187,13 +177,13 @@ func (h *KKLoggerSlackHook) Send(level kklogger.Level, funcName, file string, li
 			fileInfo = fmt.Sprintf("%s:%d", file, line)
 		}
 
-		metaFields = append(metaFields,
+		baseFields = append(baseFields,
 			KKLoggerSlackBlockField{
 				Type: "mrkdwn",
 				Text: "*File*",
 			},
 			KKLoggerSlackBlockField{
-				Type: "mrkdwn",
+				Type: "plain_text",
 				Text: fileInfo,
 			},
 		)
@@ -202,23 +192,12 @@ func (h *KKLoggerSlackHook) Send(level kklogger.Level, funcName, file string, li
 	blocks := []KKLoggerSlackBlock{
 		{
 			Type: "section",
-			Text: KKLoggerSlackBlockField{
+			Text: &KKLoggerSlackBlockField{
 				Type: "mrkdwn",
 				Text: formattedMsg,
 			},
 			Fields: baseFields,
 		},
-	}
-
-	if len(metaFields) > 0 {
-		blocks = append(blocks, KKLoggerSlackBlock{
-			Type: "section",
-			Text: KKLoggerSlackBlockField{
-				Type: "mrkdwn",
-				Text: "*Caller*",
-			},
-			Fields: metaFields,
-		})
 	}
 
 	d := url.Values{}
@@ -231,8 +210,8 @@ func (h *KKLoggerSlackHook) Send(level kklogger.Level, funcName, file string, li
 
 type KKLoggerSlackBlock struct {
 	Type   string                    `json:"type"`
-	Text   KKLoggerSlackBlockField   `json:"text"`
-	Fields []KKLoggerSlackBlockField `json:"fields"`
+	Text   *KKLoggerSlackBlockField  `json:"text,omitempty"`
+	Fields []KKLoggerSlackBlockField `json:"fields,omitempty"`
 }
 
 type KKLoggerSlackBlockField struct {
@@ -266,5 +245,5 @@ func formatSlackMessage(msg string) string {
 		return msg
 	}
 
-	return fmt.Sprintf("```json\n%s\n```", buf.String())
+	return fmt.Sprintf("```%s\n```", buf.String())
 }
