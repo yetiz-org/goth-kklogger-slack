@@ -201,9 +201,9 @@ func (h *KKLoggerSlackHook) Send(level kklogger.Level, funcName, file string, li
 	}
 
 	d := url.Values{}
-	d.Set("payload", fmt.Sprintf(value.JsonMarshal(map[string]interface{}{
+	d.Set("payload", value.JsonMarshal(map[string]interface{}{
 		"blocks": blocks,
-	})))
+	}))
 
 	http.DefaultClient.PostForm(h.ServiceHookUrl, d)
 }
